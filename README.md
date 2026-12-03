@@ -98,9 +98,9 @@ loop, 18 without), the same run either way.
 
 ## Building
 
-rax comes by git from the fork's `feat/cortex-m-blocks` branch (rax's fast loop), pinned by
-`Cargo.lock`. A devenv (Rust with the `thumbv6m-none-eabi` target, to build firmware for it), kept
-out of git.
+rax comes by git from a commit of the fork's `feat/cortex-m-blocks` branch (rax's fast loop), named
+by its `rev` in `Cargo.toml`, so that a crate taking this one builds the rax it was tested with. A
+devenv (Rust with the `thumbv6m-none-eabi` target, to build firmware for it), kept out of git.
 
 ## License
 

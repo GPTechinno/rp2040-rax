@@ -10,9 +10,9 @@ keywords = ["rp2040", "raspberry-pi", "emulator", "cortex-m"]
 categories = ["emulators", "embedded", "simulation"]
 
 [dependencies]
-# rax with its Cortex-M additions not upstream yet (the fast loop), from the fork; a version
-# replaces it once rax is on crates.io
-rax = { git = "https://github.com/Georges760/rax", branch = "feat/cortex-m-blocks", default-features = false }
+# rax with its Cortex-M additions not upstream yet (the fast loop), at a commit of the
+# fork's `feat/cortex-m-blocks` branch; a version replaces it once rax is on crates.io
+rax = { git = "https://github.com/Georges760/rax", rev = "b7fdf494bef35db38313f8bcaf00686ce5b05325", default-features = false }
 goblin = "0.10"
 
 [dev-dependencies]
