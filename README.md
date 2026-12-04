@@ -79,11 +79,15 @@ loop, 18 without), the same run either way.
 - **I2C0/1** (DW_apb_i2c master): commands at the bus's pace, START, RESTART, STOP, NACKed address
   or data aborting with TX_ABRT and its source; devices of the board on the bus
   (`devices::i2c::I2cDevice`).
+- **SPI0/1** (PL022 master, Motorola format): frames of 4 to 16 bits shifted one after the other at
+  clk_peri / (CPSDVSR × (1 + SCR)), the eight-frame FIFOs, loopback, the receive overrun, FIFO
+  level interrupts, DMA requests; the device of the board on the bus (`devices::spi::SpiDevice`)
+  takes each frame with the GPIO levels then (its chip select, data/command) and answers one.
 - **ADC**: 96 cycles of clk_adc a conversion, START_ONCE, START_MANY, round robin, the FIFO and its
   interrupt, the temperature sensor; the board sets the input voltages.
 - **DMA**: twelve channels, triggers and their null writes, chaining, IRQ_QUIET, the two interrupt
-  lines, ring wrapping, byte swap, the sniffer (CRC-32 and sum); paced by the PIOs', UARTs' and
-  ADC's requests. The pacing timers are not modelled (always ready).
+  lines, ring wrapping, byte swap, the sniffer (CRC-32 and sum); paced by the PIOs', UARTs',
+  SPIs' and ADC's requests. The pacing timers are not modelled (always ready).
 - **PIO0/1**: the nine instructions, side-set, delays, wrap, autopush and autopull, joined FIFOs,
   IRQ flags, the clock dividers, SMn_INSTR run at once; pin changes kept with their times.
 - **USB**: the controller in device mode and its DPRAM (endpoint 0 and the endpoint buffers, buffer
@@ -93,7 +97,7 @@ loop, 18 without), the same run either way.
   transfer ended by a short packet (postcard-rpc's USB transport); a transaction takes the time of
   its bytes at 12 Mbit/s. With `Usb::external_host`, the host stays idle and another emulator's
   host drives the device's transactions (`usb::Device`, through `Rp2040::periph_handle`).
-- Registers that keep what is written, the first access to each reported: SPI, PWM, RTC, BUSCTRL,
+- Registers that keep what is written, the first access to each reported: PWM, RTC, BUSCTRL,
   SYSCFG, PSM, TBMAN, VREG and the interpolators.
 
 ## Building

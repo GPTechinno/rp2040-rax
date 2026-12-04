@@ -5,7 +5,7 @@
 //! it as the chip does, through the boot ROM and the image's boot stage 2;
 //! the board around the chip talks to it through the peripherals (pin
 //! levels and a watcher of their changes, the UART lines, the devices on
-//! the I2C buses, the ADC's inputs), and a USB host ([`host::Host`])
+//! the I2C and SPI buses, the ADC's inputs), and a USB host ([`host::Host`])
 //! enumerates the device the firmware presents on its USB port and drives
 //! its CDC-ACM serial ports.
 //!

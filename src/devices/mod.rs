@@ -22,6 +22,7 @@ pub mod i2c;
 pub mod pio;
 pub mod regfile;
 pub mod sio;
+pub mod spi;
 pub mod timer;
 pub mod uart;
 pub mod usb;
@@ -39,6 +40,7 @@ use i2c::I2c;
 use pio::Pio;
 use regfile::RegFile;
 use sio::Sio;
+use spi::Spi;
 use timer::Timer;
 use uart::Uart;
 use usb::Usb;
@@ -102,6 +104,7 @@ pub mod irq {
     pub const IO_QSPI: u32 = 14;
     pub const SIO_PROC0: u32 = 15;
     pub const CLOCKS: u32 = 17;
+    pub const SPI0: u32 = 18;
     pub const UART0: u32 = 20;
     pub const ADC_FIFO: u32 = 22;
     pub const I2C0: u32 = 23;
@@ -233,6 +236,7 @@ pub struct Peripherals {
     pub xip: Xip,
     pub uart: [Uart; 2],
     pub i2c: [I2c; 2],
+    pub spi: [Spi; 2],
     pub adc: Adc,
     pub dma: Dma,
     pub pio: [Pio; 2],
@@ -259,8 +263,6 @@ fn other_blocks() -> BTreeMap<u32, RegFile> {
         (SYSCFG, RegFile::with(&[(0x18, 0)])),
         (PSM, RegFile::with(&[(0x0C, 0x0001_FFFF)])),
         (BUSCTRL, RegFile::default()),
-        (SPI0, RegFile::default()),
-        (SPI1, RegFile::default()),
         (PWM, RegFile::default()),
         (RTC, RegFile::default()),
         (
@@ -287,6 +289,7 @@ impl Peripherals {
             xip: Xip::new(flash_size),
             uart: [Uart::default(), Uart::default()],
             i2c: [I2c::default(), I2c::default()],
+            spi: [Spi::default(), Spi::default()],
             adc: Adc::default(),
             dma: Dma::default(),
             pio: [Pio::default(), Pio::default()],
@@ -359,6 +362,12 @@ impl Peripherals {
         if bits & reset_bit::I2C1 != 0 {
             self.i2c[1].reset();
         }
+        if bits & reset_bit::SPI0 != 0 {
+            self.spi[0].reset();
+        }
+        if bits & reset_bit::SPI1 != 0 {
+            self.spi[1].reset();
+        }
         if bits & reset_bit::IO_BANK0 != 0 {
             self.io.reset_bank0();
         }
@@ -397,8 +406,6 @@ impl Peripherals {
         }
         for (bit, base) in [
             (reset_bit::BUSCTRL, BUSCTRL),
-            (reset_bit::SPI0, SPI0),
-            (reset_bit::SPI1, SPI1),
             (reset_bit::PWM, PWM),
             (reset_bit::RTC, RTC),
         ] {
@@ -483,6 +490,8 @@ impl Peripherals {
             UART1 => self.uart[1].peek(offset),
             I2C0 => self.i2c[0].peek(offset),
             I2C1 => self.i2c[1].peek(offset),
+            SPI0 => self.spi[0].peek(offset),
+            SPI1 => self.spi[1].peek(offset),
             ADC => self.adc.peek(offset),
             DMA => self.dma.peek(offset),
             PIO0 => self.pio[0].peek(offset),
@@ -506,6 +515,10 @@ impl Peripherals {
             UART1 => self.uart[1].read(offset, ctx.now, &freqs),
             I2C0 => self.i2c[0].read(offset, ctx.now, &freqs),
             I2C1 => self.i2c[1].read(offset, ctx.now, &freqs),
+            SPI0 | SPI1 => {
+                let pins = self.io.levels(&self.sio, &self.pio);
+                self.spi[usize::from(base == SPI1)].read(offset, ctx.now, &freqs, pins)
+            }
             XIP_CTRL | XIP_SSI => self.xip.read(base, offset, ctx, &freqs, &self.io),
             ADC => self.adc.read(offset, ctx.now, &freqs),
             PIO0 | PIO1 => {
@@ -563,6 +576,10 @@ impl Peripherals {
             UART1 => self.uart[1].write(offset, value, ctx.now, &freqs),
             I2C0 => self.i2c[0].write(offset, value, ctx.now, &freqs),
             I2C1 => self.i2c[1].write(offset, value, ctx.now, &freqs),
+            SPI0 | SPI1 => {
+                let pins = self.io.levels(&self.sio, &self.pio);
+                self.spi[usize::from(base == SPI1)].write(offset, value, ctx.now, &freqs, pins);
+            }
             ADC => self.adc.write(offset, value, ctx.now, &freqs),
             DMA => self.dma.write(offset, value),
             PIO0 | PIO1 => {
@@ -623,6 +640,9 @@ impl Peripherals {
         }
         at(self.adc.update(now, &freqs));
         let levels = self.io.levels(&self.sio, &self.pio);
+        for spi in &mut self.spi {
+            at(spi.update(now, &freqs, levels));
+        }
         for pio in &mut self.pio {
             pio.inputs = levels;
             at(pio.update(now, &freqs));
@@ -710,6 +730,10 @@ impl Peripherals {
             21 => self.uart[0].rx_dreq(),
             22 => self.uart[1].tx_dreq(),
             23 => self.uart[1].rx_dreq(),
+            16 => self.spi[0].tx_dreq(),
+            17 => self.spi[0].rx_dreq(),
+            18 => self.spi[1].tx_dreq(),
+            19 => self.spi[1].rx_dreq(),
             36 => self.adc.dreq(),
             0x3F => true,
             _ => false,
@@ -742,6 +766,9 @@ impl Peripherals {
             }
             if self.i2c[i].irq() {
                 lines |= 1 << (irq::I2C0 + i as u32);
+            }
+            if self.spi[i].irq() {
+                lines |= 1 << (irq::SPI0 + i as u32);
             }
         }
         if self.adc.irq() {
