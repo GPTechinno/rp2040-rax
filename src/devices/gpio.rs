@@ -307,7 +307,12 @@ impl Io {
             },
             IO_QSPI => match offset {
                 0x00..=0x2C if offset % 8 == 4 => self.qspi_ctrl[offset as usize / 8],
-                0x00..=0x2C => 0,
+                // STATUS: the pin's level, from its pad (INFROMPAD) and to the peripherals
+                // (INTOPERI): SS low while the board holds it (BOOTSEL) and nothing drives it
+                0x00..=0x2C => {
+                    let level = (self.qspi_levels() >> (offset / 8)) & 1;
+                    (level << 17) | (level << 19)
+                }
                 0x30..=0x54 => self.qspi_regs[(offset - 0x30) as usize / 4],
                 _ => 0,
             },
@@ -369,5 +374,26 @@ impl Io {
             }
         }
         self.look(now, sio);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// GPIO_QSPI_SS_STATUS's INFROMPAD.
+    fn ss_from_pad(io: &Io) -> bool {
+        io.peek(IO_QSPI, 0x08) & (1 << 17) != 0
+    }
+
+    #[test]
+    fn the_flash_select_reads_low_from_its_pad_while_bootsel_holds_it() {
+        let mut io = Io::default();
+        assert!(ss_from_pad(&io));
+        io.bootsel = true;
+        assert!(!ss_from_pad(&io));
+        // its output forced high, the pad reads high
+        io.qspi_ctrl[QSPI_SS] = 3 << 8;
+        assert!(ss_from_pad(&io));
     }
 }
