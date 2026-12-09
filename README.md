@@ -108,4 +108,4 @@ devenv (Rust with the `thumbv6m-none-eabi` target, to build firmware for it), ke
 
 ## License
 
-MIT or Apache-2.0, at your option.
+MIT (`LICENSE`), as rax.
