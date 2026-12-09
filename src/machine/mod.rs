@@ -264,6 +264,10 @@ impl Rp2040 {
     /// Runs for `duration` picoseconds of virtual time, or until an event.
     pub fn run_for(&mut self, duration: u64) -> Option<Event> {
         let end = self.now.saturating_add(duration);
+        // the board may have given the peripherals work between two runs (a
+        // character arriving on a UART, a pin's level): their next event
+        // first
+        self.service();
         while self.now < end {
             let target = self.next_event.map_or(end, |t| t.clamp(self.now + 1, end));
             let mut slice = 0;
